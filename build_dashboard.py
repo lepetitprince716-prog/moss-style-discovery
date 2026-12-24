@@ -82,6 +82,7 @@ def render_dashboard(workspace_dir: Path) -> Path:
             badge_cls, badge_txt = "base", "BASELINE"
         else:
             badge_cls, badge_txt = "pass", "RANKED"
+        peak = e.get("peak_vram_mib") if e.get("peak_vram_mib") is not None else e.get("dxgi_local_mib")
         rows_html.append(
             "<tr>"
             f"<td><code>{html.escape(str(e.get('experiment_id', '')))}</code></td>"
@@ -89,11 +90,7 @@ def render_dashboard(workspace_dir: Path) -> Path:
             f"<td><strong>{html.escape(str(e.get('name', '')))}</strong><div class='sub'>{html.escape(str(e.get('hypothesis', '')))}</div></td>"
             f"<td><strong>{_fmt(e.get('style_similarity_pct'), '.1f', '%')}</strong></td>"
             f"<td>{_fmt(e.get('visual_score'), '.1f')}</td>"
-            f"<td>{_fmt(e.get('effective_update_norm'), '.4f')}</td>"
-            f"<td>{_fmt(e.get('output_projection_ratio'), '.3f')} / {_fmt(e.get('query_projection_ratio'), '.3f')}</td>"
-            f"<td>{_fmt(e.get('layer22_top_singular_fraction'), '.4f')}</td>"
-            f"<td>{_fmt(e.get('peak_vram_mib'), '.0f')}</td>"
-            f"<td>{_fmt(e.get('dxgi_local_mib'), '.0f')} / {_fmt(e.get('dxgi_nonlocal_mib'), '.0f')}</td>"
+            f"<td>{_fmt(peak, '.0f')}</td>"
             f"<td>{_fmt(e.get('wall_min'), '.1f', 'm')}</td>"
             f"<td>{html.escape(str(e.get('outcome_note', '')))}</td>"
             "</tr>"
@@ -136,7 +133,7 @@ def render_dashboard(workspace_dir: Path) -> Path:
   </div>
   <div class="card" style="margin-bottom:18px;">{_build_svg(exps, target)}</div>
   <table>
-    <thead><tr><th>ID</th><th>Status</th><th>Experiment &amp; Hypothesis</th><th>Sim %</th><th>Visual Score</th><th>Update Norm</th><th>O / Q Ratios</th><th>Layer 22 Top SV Fraction</th><th>Peak VRAM (MiB)</th><th>DXGI L/NL (MiB)</th><th>Wall</th><th>Outcome</th></tr></thead>
+    <thead><tr><th>ID</th><th>Status</th><th>Experiment &amp; Hypothesis</th><th>Sim %</th><th>Visual Score</th><th>Peak VRAM (MiB)</th><th>Wall</th><th>Outcome</th></tr></thead>
     <tbody>{''.join(rows_html)}</tbody>
   </table>
 </div>

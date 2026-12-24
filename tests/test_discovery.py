@@ -323,7 +323,8 @@ class DiscoveryHarnessTest(unittest.TestCase):
             dash = render_dashboard(ws)
             html_text = dash.read_text(encoding="utf-8")
             self.assertIn("65000", html_text)
-            self.assertIn("8000 / 100", html_text)
+            self.assertIn("<td>8000</td>", html_text)  # Windows runs report local DXGI memory instead.
+            self.assertEqual(html_text.count("<th>"), 8)
             self.assertIn("95% TARGET", html_text)
             self.assertIn("Synthetic Triangles", html_text)
             self.assertIn("Synthetic Squares", html_text)

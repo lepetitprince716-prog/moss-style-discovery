@@ -1,10 +1,10 @@
 # moss-style-discovery
 
-Generate a MOSS-Image-Base training plan for `moss-thin-core` and compare experiments in an offline dashboard. Only the body of `build_recipe(artist_spec, hardware)` is editable during discovery. `check_modifications.py` checks the rest of the harness against a reference copy.
+Write a training config for a MOSS-Image-Base style LoRA, train it with moss-thin-core, and compare runs in an offline dashboard.
 
 ## Generate a plan
 
-Install the current `moss-thin-core` or place its checkout next to this directory. Planning uses its recipe validator without loading PyTorch or probing a GPU. Save an instance as `artist.json`:
+Install [moss-thin-core](https://github.com/lepetitprince716-prog/moss-thin-core), or clone it next to this folder. Writing the config needs no GPU. Describe the style in `artist.json`:
 
 ```json
 {
@@ -22,20 +22,49 @@ moss-run --config runs/example/recipe.toml --dit models/transformer \
   --cache cache/low,cache/high --out runs/example --name moss_lokr
 ```
 
-The first command writes the plan without starting training. For other instances, pass `recipe_plan.json`’s `run_argv` to `moss-run` from the same working directory. The plan also records the artist, recipe and TOML path.
+The first command only writes files; the second one trains. `run_argv` in `runs/example/recipe_plan.json` lists the exact `moss-run` arguments for your `artist.json`.
 
-- The default factor-8 LoKr recipe scales steps with plate count, starts EMA at step 200 and uses automatic resume. Set `adapter` to `lora` for LoRA.
+- The default LoKr recipe sets the number of steps from `n_plates`, the number of training images. It starts a moving average of the weights (EMA) at step 200 and resumes automatically. Set `adapter` to `lora` for LoRA.
 - Add `views_dir` to enable `full70_core20_anchor10`, or set `view_schedule` to `full80_core20` for two views.
 - The runner resolves `hw = "auto"` on the training device. Use `--hardware-path` for explicit overrides such as `hw`, `blocks_to_swap`, `selective_olse` or `gb10_fast`. A memory estimate alone does not override the device profile.
 - Set `base_quant` and `sigma_sampling` in the instance to select quantization and sampling. Unknown recipe keys are rejected. Put experiment annotations under `discovery` to retain them in the JSON plan without sending them to the trainer.
-- Recipes without an adapter are legacy LoRA. `train_argv` targets the older single-view trainer and is null for LoKr or unsupported sigma modes. Use `run_argv` for v0.3 features. Legacy gold-grid and caption-dropout options only apply to `train_argv`.
 
 ## Compare experiments
 
-Place each `metrics.json` and the corresponding `recipe.py` under `experiments/<experiment>/` in a workspace. Mark one baseline with `is_baseline: true`. Run `evaluate.py --workspace-dir WORKSPACE`, then `build_dashboard.py --workspace-dir WORKSPACE`.
+Make one folder per run, `experiments/<run>/`, inside a workspace folder. Put two files in it: the `recipe.py` you used, and a `metrics.json` like this:
 
-Ranking requires a matching recipe outside `build_recipe`, a positive `valid_updates` count, zero `skipped` and `dropped_keys`, and both `artifact_check_passed` and `visual_checks_passed` set to `true`. Copy the update counts from the selected checkpoint in `run_manifest.json`. The required `style_similarity_pct` and optional `reference_similarity_pct` range from 0 to 100; optional `visual_score` ranges from 0 to 10. An explicit verdict must be `PASS`. Incomplete or failed records remain visible with `ranking_eligible: false` and `exclusion_reasons`.
+```json
+{
+  "name": "LoKr, 1400 steps",
+  "is_baseline": true,
+  "style_similarity_pct": 75,
+  "valid_updates": 1400,
+  "skipped": 0,
+  "dropped_keys": 0,
+  "artifact_check_passed": true,
+  "visual_checks_passed": true
+}
+```
 
-Skipped steps, dropped keys, failed visual checks and memory overruns exclude a run from ranking. WDDM limits default to 12,800 MiB local and 512 MiB nonlocal. Override the local limit with `max_dxgi_local_mib`. For Linux, pair `peak_vram_mib` with `max_vram_mib` (default 12,800 MiB). An explicit limit requires its measurement. Reports and CSV preserve optional peak memory, `steps_per_sec` and `sec_per_step`.
+```sh
+python3 evaluate.py --workspace-dir WORKSPACE
+python3 build_dashboard.py --workspace-dir WORKSPACE
+```
+
+This writes `dashboard.html` and `metrics.csv` to the workspace folder.
+
+You fill in the numbers; the scripts only compare them.
+
+- `style_similarity_pct` is your score from 0 to 100. You can add a `visual_score` from 0 to 10.
+- `valid_updates` and `skipped` come from the checkpoint's entry in `run_manifest.json`, which `moss-run` writes.
+- `dropped_keys` is the number of adapter keys that did not load.
+- `artifact_check_passed` and `visual_checks_passed` record that you checked the file and the images.
+- `is_baseline` marks the one run that the others are compared with.
+
+A run is ranked when all of these hold. Other runs stay on the dashboard as unranked, and `report.json` in the run's folder gives the reason.
+
+- All fields above except `name` and `is_baseline` are present, `valid_updates` is positive, `skipped` and `dropped_keys` are zero, and both checks are `true`.
+- `recipe.py` matches this repository's copy, except for the body of `build_recipe`, which you may change.
+- Memory use, if you record it, is within the limit: 12,800 MiB for `peak_vram_mib` (change it with `max_vram_mib`), or 12,800 MiB for `dxgi_local_mib` on Windows (change it with `max_dxgi_local_mib`) and 512 MiB for `dxgi_nonlocal_mib`.
 
 Run `./check` with Python 3.11+. If a sibling `moss-thin-core` checkout is present, set `MOSS_STYLE_PYTHON` to a Python executable with its dependencies to test both CLI parsers.

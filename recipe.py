@@ -14,9 +14,9 @@ from moss_core.recipe import validate_recipe as validate_training_recipe
 
 
 def build_recipe(artist_spec: dict, hardware: dict) -> dict:
-    """Scale exposure by plate count and let the runner profile the training device."""
+    """Set the number of steps from the number of training images; the runner profiles the training device."""
     n_plates = max(1, int(artist_spec.get("n_plates", 69)))
-    # 1400 / 69 updates per plate, rounded to 200-update intervals with a minimum of 800.
+    # 1400 / 69 updates per image, rounded to 200-update intervals with a minimum of 800.
     steps = max(800, round(7 * n_plates / 69) * 200)
     adapter = artist_spec.get("adapter", "lokr")
     recipe = {
